@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Gradient Motion Designer — 1 Elemento, Controle Total</title>
+  <style>
+    :root {
+      --bg0: #070b16;
+      --bg1: #0c1424;
+      --panel: rgba(255,255,255,.04);
+      --panel-border: rgba(255,255,255,.08);
+      --text: rgba(255,255,255,.95);
+      --muted: rgba(255,255,255,.68);
+
+      /* cores default */
+      --c1: #4995FF;
+      --c2: #FF7E51;
+      --c3: #FFC982;
+      --c4: #004AAC;
+      --c5: #7D5CFF;
+      --c6: #23C4A8;
+
+      /* controles globais do elemento */
+      --w: 860px;
+      --h: 110px;
+      --radius: 18px;
+      --border-alpha: .16;
+      --speed: 1;
+      --intensity: 1;
+      --glow: .85;
+      --shine: .55;
+      --noise: .04;
+      --blur1: 0px;
+      --sat: 1.08;
+      --contrast: 1.05;
+
+      /* morph de comportamento */
+      --elasticity: .55;   /* 0..1 → curva */
+      --abruptness: .15;   /* 0..1 → steps blend */
+      --pingpong: .10;     /* 0..1 → mix com alternate */
+
+      /* parâmetros derivados (atualizados por JS) */
+      --dur: 12s;
+      --curve-x1: .35;
+      --curve-y1: .05;
+      --curve-x2: .25;
+      --curve-y2: .95;
+      --layer-opacity: .95;
+      --motion-state: running;
+      --sweep-opacity: .22;
+      --sweep-dur: 8s;
+
+      /* tema cor — gradiente único seamless (repete c1 no fim para loop perfeito) */
+      --grad: linear-gradient(90deg,
+        var(--c1) 0%,
+        var(--c2) 16.67%,
+        var(--c3) 33.33%,
+        var(--c4) 50%,
+        var(--c5) 66.67%,
+        var(--c6) 83.33%,
+        var(--c1) 100%);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:
+        radial-gradient(1000px 700px at 10% -10%, rgba(73,149,255,.12), transparent 60%),
+        radial-gradient(900px 600px at 100% 0%, rgba(255,126,81,.10), transparent 62%),
+        linear-gradient(180deg, var(--bg0), var(--bg1));
+      padding: 20px;
+      display: grid;
+      place-items: start center;
+    }
+
+    .app {
+      width: min(1200px, 100%);
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .panel, .stage-card {
+      background: rgba(255,255,255,.03);
+      border: 1px solid var(--panel-border);
+      border-radius: 18px;
+      box-shadow: 0 12px 30px rgba(0,0,0,.35);
+      backdrop-filter: blur(10px);
+    }
+
+    .panel {
+      padding: 14px;
+      position: sticky;
+      top: 16px;
+      max-height: calc(100vh - 32px);
+      overflow: auto;
+    }
+
+    .panel h1 {
+      margin: 0 0 6px;
+      font-size: 1rem;
+      line-height: 1.2;
+    }
+    .panel p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: .84rem;
+      line-height: 1.35;
+    }
+
+    .section {
+      border: 1px solid rgba(255,255,255,.07);
+      background: rgba(255,255,255,.02);
+      border-radius: 14px;
+      padding: 10px;
+      margin-top: 10px;
+    }
+    .section h2 {
+      margin: 0 0 8px;
+      font-size: .8rem;
+      color: rgba(255,255,255,.88);
+      letter-spacing: .2px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .row:last-child { margin-bottom: 0; }
+
+    .row label {
+      font-size: .78rem;
+      color: var(--muted);
+      user-select: none;
+    }
+    .value {
+      font-size: .75rem;
+      color: rgba(255,255,255,.88);
+      font-variant-numeric: tabular-nums;
+      min-width: 56px;
+      text-align: right;
+    }
+
+    .row-full {
+      margin-bottom: 8px;
+    }
+    .row-full input[type="range"] {
+      width: 100%;
+      accent-color: #82abff;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    select, input[type="text"], input[type="number"] {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.03);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 10px;
+      outline: none;
+      font-size: .82rem;
+    }
+
+    input[type="color"] {
+      width: 100%;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: transparent;
+      padding: 2px;
+      cursor: pointer;
+    }
+
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: .8rem;
+      cursor: pointer;
+      transition: .15s ease;
+    }
+    button:hover { background: rgba(255,255,255,.07); }
+    button:active { transform: translateY(1px); }
+    button[aria-pressed="true"] {
+      background: rgba(130,171,255,.16);
+      border-color: rgba(130,171,255,.38);
+    }
+
+    .stage-card {
+      padding: 16px;
+    }
+    .stage-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stage-head h2 {
+      margin: 0;
+      font-size: .95rem;
+      font-weight: 650;
+    }
+    .stage-head .meta {
+      color: var(--muted);
+      font-size: .78rem;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .stage {
+      min-height: 380px;
+      border-radius: 16px;
+      border: 1px dashed rgba(255,255,255,.08);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.01), rgba(255,255,255,.02)),
+        radial-gradient(80% 120% at 50% 10%, rgba(255,255,255,.02), transparent 60%);
+    }
+
+    .box {
+      position: relative;
+      width: min(var(--w), 100%);
+      height: var(--h);
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,var(--border-alpha));
+      overflow: hidden;
+      isolation: isolate;
+      transform: translateZ(0);
+      box-shadow:
+        0 14px 30px rgba(0,0,0,.34),
+        0 0 calc(18px * var(--glow)) rgba(73,149,255,.12),
+        0 0 calc(24px * var(--glow)) rgba(255,126,81,.08),
+        0 0 calc(28px * var(--glow)) rgba(125,92,255,.08);
+      filter: saturate(var(--sat)) contrast(var(--contrast));
+    }
+
+    .box::before {
+      content: "";
+      position: absolute;
+      inset: -3px;
+      width: 200%;
+      background-image: var(--grad);
+      background-size: 50% 100%;
+      background-repeat: repeat;
+      opacity: var(--layer-opacity);
+      filter: blur(var(--blur1));
+      will-change: transform;
+      pointer-events: none;
+      animation-play-state: var(--motion-state);
+      backface-visibility: hidden;
+    }
+
+    .fx, .fx::before, .fx::after, .sweep, .sweep::before {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .fx { z-index: 2; overflow: hidden; }
+    .fx::before {
+      content: "";
+      background:
+        linear-gradient(180deg,
+          rgba(255,255,255, calc(.28 * var(--shine))) 0%,
+          rgba(255,255,255, calc(.09 * var(--shine))) 18%,
+          rgba(255,255,255, 0) 42%),
+        radial-gradient(120% 65% at 50% -10%, rgba(255,255,255,.12), transparent 58%),
+        radial-gradient(140% 85% at 50% 120%, rgba(0,0,0,.18), transparent 58%);
+      mix-blend-mode: screen;
+      opacity: .95;
+    }
+    .fx::after {
+      content: "";
+      background-image:
+        radial-gradient(circle at 14% 22%, rgba(255,255,255,.18) 0 .7px, transparent .95px),
+        radial-gradient(circle at 82% 26%, rgba(255,255,255,.12) 0 .7px, transparent .95px),
+        radial-gradient(circle at 56% 68%, rgba(255,255,255,.10) 0 .7px, transparent .95px),
+        radial-gradient(circle at 26% 84%, rgba(255,255,255,.10) 0 .7px, transparent .95px);
+      background-size: 170px 90px;
+      opacity: var(--noise);
+      mix-blend-mode: soft-light;
+    }
+
+    .sweep {
+      z-index: 2;
+      overflow: hidden;
+      opacity: var(--sweep-opacity);
+      display: block;
+    }
+    .sweep::before {
+      content: "";
+      top: -35%;
+      left: -15%;
+      width: 34%;
+      height: 170%;
+      transform: translateX(-120%) rotate(12deg);
+      background: linear-gradient(90deg,
+        transparent 0%,
+        rgba(255,255,255,.04) 35%,
+        rgba(255,255,255,.28) 50%,
+        rgba(255,255,255,.05) 65%,
+        transparent 100%);
+      filter: blur(2px);
+      animation: shimmerSweep var(--sweep-dur) ease-in-out infinite;
+      animation-play-state: var(--motion-state);
+    }
+
+    .hud {
+      position: absolute;
+      inset: auto 8px 8px auto;
+      z-index: 4;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(7,11,22,.42);
+      backdrop-filter: blur(6px);
+      color: rgba(255,255,255,.86);
+      font-size: .68rem;
+      line-height: 1;
+      letter-spacing: .15px;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    /* Animação única — scroll infinito seamless */
+    @keyframes slide {
+      from { transform: translate3d(0, 0, 0); }
+      to   { transform: translate3d(-50%, 0, 0); }
+    }
+    @keyframes ping {
+      from { transform: translate3d(0, 0, 0); }
+      to   { transform: translate3d(-50%, 0, 0); }
+    }
+    @keyframes float {
+      0%   { transform: translate3d(0, 0, 0); }
+      50%  { transform: translate3d(-25%, -2px, 0); }
+      100% { transform: translate3d(-50%, 0, 0); }
+    }
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-120%) rotate(12deg); opacity: 0; }
+      18% { opacity: 1; }
+      72% { opacity: .6; }
+      100% { transform: translateX(135%) rotate(12deg); opacity: 0; }
+    }
+
+    .mode-pure .box::before { animation: slide var(--dur) linear infinite; }
+
+    .mode-elastic .box::before {
+      animation: slide var(--dur) cubic-bezier(var(--curve-x1), var(--curve-y1), var(--curve-x2), var(--curve-y2)) infinite;
+    }
+
+    .mode-pingpong .box::before {
+      animation: ping var(--dur) cubic-bezier(var(--curve-x1), var(--curve-y1), var(--curve-x2), var(--curve-y2)) infinite alternate;
+    }
+
+    .mode-float .box::before {
+      animation: float var(--dur) cubic-bezier(var(--curve-x1), var(--curve-y1), var(--curve-x2), var(--curve-y2)) infinite;
+    }
+
+    /* layer steps (abrupto) por cima sem perder loop */
+    .abrupt-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      border-radius: inherit;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity .18s ease;
+      mix-blend-mode: soft-light;
+    }
+    .abrupt-overlay::before {
+      content: "";
+      position: absolute;
+      inset: -3px;
+      width: 200%;
+      background-image: var(--grad);
+      background-size: 50% 100%;
+      background-repeat: repeat;
+      animation: slide var(--dur) steps(10, end) infinite;
+      animation-play-state: var(--motion-state);
+      opacity: .95;
+      filter: blur(calc(var(--abruptness) * .4px));
+    }
+
+    .codebox {
+      margin-top: 12px;
+      border: 1px solid rgba(255,255,255,.07);
+      background: rgba(255,255,255,.02);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .codebox textarea {
+      width: 100%;
+      min-height: 130px;
+      resize: vertical;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: rgba(255,255,255,.86);
+      padding: 10px;
+      font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 1fr; }
+      .panel { position: static; max-height: none; }
+      .stage { min-height: 270px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :root { --motion-state: paused; }
+      .sweep { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app mode-elastic" id="app">
+    <aside class="panel">
+      <h1>Gradient Motion Designer (1 elemento)</h1>
+      <p>Selecione o tipo de animação e ajuste elasticidade, abrupto, ping-pong, impacto visual, cores e dimensões.</p>
+
+      <section class="section">
+        <h2>Animação</h2>
+        <div class="row">
+          <label for="mode">Modo</label>
+          <div class="value" id="modeLabel">elastic</div>
+        </div>
+        <div class="row-full">
+          <select id="mode">
+            <option value="pure">Pure (linear)</option>
+            <option value="elastic" selected>Elastic</option>
+            <option value="pingpong">Ping-pong</option>
+            <option value="float">Floating</option>
+          </select>
+        </div>
+
+        <div class="row"><label>Velocidade global</label><div class="value" id="speedV"></div></div>
+        <div class="row-full"><input id="speed" type="range" min="0.35" max="2.4" step="0.01" value="1"></div>
+
+        <div class="row"><label>Elasticidade</label><div class="value" id="elasticityV"></div></div>
+        <div class="row-full"><input id="elasticity" type="range" min="0" max="1" step="0.01" value="0.55"></div>
+
+        <div class="row"><label>Abrupto (steps)</label><div class="value" id="abruptnessV"></div></div>
+        <div class="row-full"><input id="abruptness" type="range" min="0" max="1" step="0.01" value="0.15"></div>
+
+        <div class="row"><label>Ping-pong mix</label><div class="value" id="pingpongV"></div></div>
+        <div class="row-full"><input id="pingpong" type="range" min="0" max="1" step="0.01" value="0.10"></div>
+      </section>
+
+      <section class="section">
+        <h2>Impacto visual / efeitos</h2>
+        <div class="row"><label>Impacto geral</label><div class="value" id="intensityV"></div></div>
+        <div class="row-full"><input id="intensity" type="range" min="0" max="2" step="0.01" value="1"></div>
+
+        <div class="row"><label>Glow</label><div class="value" id="glowV"></div></div>
+        <div class="row-full"><input id="glow" type="range" min="0" max="2" step="0.01" value="0.85"></div>
+
+        <div class="row"><label>Shine</label><div class="value" id="shineV"></div></div>
+        <div class="row-full"><input id="shine" type="range" min="0" max="1.2" step="0.01" value="0.55"></div>
+
+        <div class="row"><label>Noise</label><div class="value" id="noiseV"></div></div>
+        <div class="row-full"><input id="noise" type="range" min="0" max="0.18" step="0.005" value="0.04"></div>
+
+
+      </section>
+
+      <section class="section">
+        <h2>Elemento retangular</h2>
+        <div class="grid-2">
+          <div>
+            <div class="row"><label>Largura</label><div class="value" id="widthV"></div></div>
+            <div class="row-full"><input id="width" type="range" min="240" max="1000" step="1" value="860"></div>
+          </div>
+          <div>
+            <div class="row"><label>Altura</label><div class="value" id="heightV"></div></div>
+            <div class="row-full"><input id="height" type="range" min="40" max="260" step="1" value="110"></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <div class="row"><label>Raio</label><div class="value" id="radiusV"></div></div>
+            <div class="row-full"><input id="radius" type="range" min="0" max="60" step="1" value="18"></div>
+          </div>
+          <div>
+            <div class="row"><label>Borda</label><div class="value" id="borderV"></div></div>
+            <div class="row-full"><input id="border" type="range" min="0" max="0.6" step="0.01" value="0.16"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Paleta</h2>
+        <div class="row">
+          <label for="palette">Preset</label>
+          <div class="value" id="paletteLabel">Ocean Sunset</div>
+        </div>
+        <div class="row-full">
+          <select id="palette">
+            <option value="ocean-sunset" selected>Ocean Sunset</option>
+            <option value="neon-tech">Neon Tech</option>
+            <option value="royal-candy">Royal Candy</option>
+            <option value="emerald-fire">Emerald Fire</option>
+            <option value="mono-ice">Mono Ice</option>
+            <option value="custom">Custom (manual)</option>
+          </select>
+        </div>
+
+        <div class="grid-3">
+          <input type="color" id="c1" value="#4995ff" title="Cor 1">
+          <input type="color" id="c2" value="#ff7e51" title="Cor 2">
+          <input type="color" id="c3" value="#ffc982" title="Cor 3">
+          <input type="color" id="c4" value="#004aac" title="Cor 4">
+          <input type="color" id="c5" value="#7d5cff" title="Cor 5">
+          <input type="color" id="c6" value="#23c4a8" title="Cor 6">
+        </div>
+        <div class="btns" style="margin-top:8px;">
+          <button type="button" id="randomPalette">🎲 Paleta aleatória</button>
+          <button type="button" id="applyManual">Aplicar manual</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Ações</h2>
+        <div class="btns">
+          <button type="button" id="pauseBtn" aria-pressed="false">⏯️ Pausar</button>
+          <button type="button" id="sweepBtn" aria-pressed="true">✨ Sweep ON</button>
+          <button type="button" id="resetBtn">↺ Reset</button>
+          <button type="button" id="copyBtn">📋 Copiar config JSON</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="stage-card">
+      <div class="stage-head">
+        <h2>Preview (1 elemento retangular)</h2>
+        <div class="meta" id="meta"></div>
+      </div>
+
+      <div class="stage" id="stageWrap">
+        <div class="box" id="box" role="img" aria-label="Elemento retangular com gradiente animado">
+          <div class="fx"></div>
+          <div class="sweep" id="sweep"></div>
+          <div class="abrupt-overlay" id="abruptOverlay"></div>
+          <div class="hud" id="hud">elastic</div>
+        </div>
+      </div>
+
+      <div class="codebox">
+        <textarea id="configOut" readonly></textarea>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const app = document.getElementById('app');
+      const root = document.documentElement;
+      const box = document.getElementById('box');
+      const hud = document.getElementById('hud');
+      const meta = document.getElementById('meta');
+      const abruptOverlay = document.getElementById('abruptOverlay');
+      const sweep = document.getElementById('sweep');
+      const configOut = document.getElementById('configOut');
+
+      const controls = {
+        mode: el('mode'), palette: el('palette'),
+        speed: el('speed'), elasticity: el('elasticity'), abruptness: el('abruptness'), pingpong: el('pingpong'),
+        intensity: el('intensity'), glow: el('glow'), shine: el('shine'), noise: el('noise'),
+        width: el('width'), height: el('height'), radius: el('radius'), border: el('border'),
+        c1: el('c1'), c2: el('c2'), c3: el('c3'), c4: el('c4'), c5: el('c5'), c6: el('c6')
+      };
+
+      const labels = {
+        modeLabel: el('modeLabel'), paletteLabel: el('paletteLabel'),
+        speedV: el('speedV'), elasticityV: el('elasticityV'), abruptnessV: el('abruptnessV'), pingpongV: el('pingpongV'),
+        intensityV: el('intensityV'), glowV: el('glowV'), shineV: el('shineV'), noiseV: el('noiseV'),
+        widthV: el('widthV'), heightV: el('heightV'), radiusV: el('radiusV'), borderV: el('borderV')
+      };
+
+      const buttons = {
+        pauseBtn: el('pauseBtn'), sweepBtn: el('sweepBtn'), resetBtn: el('resetBtn'), copyBtn: el('copyBtn'),
+        randomPalette: el('randomPalette'), applyManual: el('applyManual')
+      };
+
+      const defaults = {
+        mode: 'elastic',
+        palette: 'ocean-sunset',
+        speed: 1,
+        elasticity: 0.55,
+        abruptness: 0.15,
+        pingpong: 0.10,
+        intensity: 1,
+        glow: 0.85,
+        shine: 0.55,
+        noise: 0.04,
+        width: 860,
+        height: 110,
+        radius: 18,
+        border: 0.16,
+        motionPaused: false,
+        sweepOn: true,
+        colors: ['#4995ff','#ff7e51','#ffc982','#004aac','#7d5cff','#23c4a8']
+      };
+
+      const palettes = {
+        'ocean-sunset': ['#4995ff','#ff7e51','#ffc982','#004aac','#7d5cff','#23c4a8'],
+        'neon-tech': ['#00d1ff','#00ffbf','#88ff00','#0b3cff','#8b5dff','#ff2bd6'],
+        'royal-candy': ['#6f5bff','#b66dff','#ff6ea8','#ffb86b','#5ecbff','#2e4fff'],
+        'emerald-fire': ['#17d99b','#0f8f78','#ffd166','#ff7b54','#b83280','#1b2a97'],
+        'mono-ice': ['#dff6ff','#9ad0ec','#5f9df7','#3a6ea5','#1f3b73','#0f172a']
+      };
+
+      function el(id){ return document.getElementById(id); }
+      function clamp(v,min,max){ return Math.min(max, Math.max(min, v)); }
+      function lerp(a,b,t){ return a + (b-a)*t; }
+      function fmt(n, digits=2){ return Number(n).toFixed(digits); }
+
+      function readState() {
+        return {
+          mode: controls.mode.value,
+          palette: controls.palette.value,
+          speed: parseFloat(controls.speed.value),
+          elasticity: parseFloat(controls.elasticity.value),
+          abruptness: parseFloat(controls.abruptness.value),
+          pingpong: parseFloat(controls.pingpong.value),
+          intensity: parseFloat(controls.intensity.value),
+          glow: parseFloat(controls.glow.value),
+          shine: parseFloat(controls.shine.value),
+          noise: parseFloat(controls.noise.value),
+          width: parseInt(controls.width.value, 10),
+          height: parseInt(controls.height.value, 10),
+          radius: parseInt(controls.radius.value, 10),
+          border: parseFloat(controls.border.value),
+          colors: [controls.c1.value, controls.c2.value, controls.c3.value, controls.c4.value, controls.c5.value, controls.c6.value],
+          motionPaused: root.style.getPropertyValue('--motion-state') === 'paused',
+          sweepOn: sweep.style.display !== 'none'
+        };
+      }
+
+      function setMode(mode) {
+        app.classList.remove('mode-pure','mode-elastic','mode-pingpong','mode-float');
+        app.classList.add(`mode-${mode}`);
+        labels.modeLabel.textContent = mode;
+        hud.textContent = mode;
+      }
+
+      function applyPalette(name) {
+        if (name === 'custom') {
+          labels.paletteLabel.textContent = 'Custom';
+          return;
+        }
+        const p = palettes[name];
+        if (!p) return;
+        [controls.c1,controls.c2,controls.c3,controls.c4,controls.c5,controls.c6].forEach((input, i) => input.value = p[i]);
+        labels.paletteLabel.textContent = controls.palette.options[controls.palette.selectedIndex].text;
+        applyManualColors();
+      }
+
+      function applyManualColors() {
+        const cols = [controls.c1.value,controls.c2.value,controls.c3.value,controls.c4.value,controls.c5.value,controls.c6.value];
+        cols.forEach((c, i) => root.style.setProperty(`--c${i+1}`, c));
+      }
+
+      function updateDerived() {
+        const s = readState();
+
+        // Curva dinâmica: elasticity ↑ => ease mais "borrachudo"
+        const ex1 = lerp(.10, .45, s.elasticity);
+        const ey1 = lerp(.00, .10, 1 - s.elasticity);
+        const ex2 = lerp(.90, .20, s.elasticity);
+        const ey2 = lerp(.90, .98, s.elasticity);
+
+        // Duração única + impacto e velocidade
+        const baseDur = lerp(18, 6.5, s.intensity);
+        const dur = (baseDur / s.speed).toFixed(3) + 's';
+
+        // Abruptness: sobreposição steps com opacidade progressiva
+        abruptOverlay.style.opacity = String(clamp(s.abruptness * 0.9, 0, 0.9));
+
+        // Impacto visual geral
+        const layerOpacity = clamp(0.88 + s.intensity * 0.10, 0.84, 0.98);
+        const sweepOpacity = clamp((0.08 + s.intensity * 0.18) * (s.sweepOn ? 1 : 0), 0, 0.45);
+        const blur1 = (lerp(0, .7, s.intensity * .45)).toFixed(2) + 'px';
+        const sat = lerp(1.00, 1.22, s.intensity).toFixed(3);
+        const contrast = lerp(1.00, 1.12, s.intensity).toFixed(3);
+
+        root.style.setProperty('--dur', dur);
+        root.style.setProperty('--curve-x1', ex1.toFixed(3));
+        root.style.setProperty('--curve-y1', ey1.toFixed(3));
+        root.style.setProperty('--curve-x2', ex2.toFixed(3));
+        root.style.setProperty('--curve-y2', ey2.toFixed(3));
+        root.style.setProperty('--layer-opacity', layerOpacity.toFixed(3));
+        root.style.setProperty('--glow', String(s.glow));
+        root.style.setProperty('--shine', String(s.shine));
+        root.style.setProperty('--noise', String(s.noise));
+        root.style.setProperty('--blur1', blur1);
+        root.style.setProperty('--sat', sat);
+        root.style.setProperty('--contrast', contrast);
+        root.style.setProperty('--abruptness', String(s.abruptness));
+        root.style.setProperty('--sweep-opacity', sweepOpacity.toFixed(3));
+        root.style.setProperty('--sweep-dur', (lerp(12, 5, s.intensity) / s.speed).toFixed(2) + 's');
+
+        // Dimensões do elemento
+        root.style.setProperty('--w', `${s.width}px`);
+        root.style.setProperty('--h', `${s.height}px`);
+        root.style.setProperty('--radius', `${s.radius}px`);
+        root.style.setProperty('--border-alpha', String(s.border));
+
+        // UI labels
+        labels.speedV.textContent = fmt(s.speed) + 'x';
+        labels.elasticityV.textContent = fmt(s.elasticity);
+        labels.abruptnessV.textContent = fmt(s.abruptness);
+        labels.pingpongV.textContent = fmt(s.pingpong);
+        labels.intensityV.textContent = fmt(s.intensity);
+        labels.glowV.textContent = fmt(s.glow);
+        labels.shineV.textContent = fmt(s.shine);
+        labels.noiseV.textContent = Number(s.noise).toFixed(3);
+        labels.widthV.textContent = s.width + 'px';
+        labels.heightV.textContent = s.height + 'px';
+        labels.radiusV.textContent = s.radius + 'px';
+        labels.borderV.textContent = Number(s.border).toFixed(2);
+
+        meta.textContent = `${s.mode} • dur ${dur} • single layer`;
+        syncConfigOutput(s);
+      }
+
+      function syncConfigOutput(s) {
+        const payload = {
+          mode: s.mode,
+          palette: s.palette,
+          colors: s.colors,
+          controls: {
+            speed: +s.speed.toFixed(2),
+            elasticity: +s.elasticity.toFixed(2),
+            abruptness: +s.abruptness.toFixed(2),
+            pingpong: +s.pingpong.toFixed(2),
+            intensity: +s.intensity.toFixed(2),
+            glow: +s.glow.toFixed(2),
+            shine: +s.shine.toFixed(2),
+            noise: +s.noise.toFixed(3)
+          },
+          element: {
+            width: s.width,
+            height: s.height,
+            radius: s.radius,
+            borderAlpha: +s.border.toFixed(2)
+          },
+          flags: {
+            paused: s.motionPaused,
+            sweep: s.sweepOn
+          }
+        };
+        configOut.value = JSON.stringify(payload, null, 2);
+      }
+
+      function updateAll() {
+        setMode(controls.mode.value);
+        applyManualColors();
+        updateDerived();
+      }
+
+      function randHexHsl() {
+        const h = Math.floor(Math.random() * 360);
+        const s = 70 + Math.floor(Math.random() * 22);
+        const l = 45 + Math.floor(Math.random() * 16);
+        return hslToHex(h, s, l);
+      }
+
+      function hslToHex(h, s, l) {
+        s /= 100; l /= 100;
+        const k = n => (n + h / 30) % 12;
+        const a = s * Math.min(l, 1 - l);
+        const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+        const toHex = x => Math.round(255 * x).toString(16).padStart(2, '0');
+        return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`;
+      }
+
+      function randomPalette() {
+        controls.palette.value = 'custom';
+        labels.paletteLabel.textContent = 'Custom';
+        [controls.c1,controls.c2,controls.c3,controls.c4,controls.c5,controls.c6].forEach(i => i.value = randHexHsl());
+        updateAll();
+      }
+
+      function setValues(obj) {
+        Object.entries(obj).forEach(([k, v]) => {
+          if (controls[k]) controls[k].value = String(v);
+        });
+      }
+
+      function resetAll() {
+        setValues(defaults);
+        controls.palette.value = defaults.palette;
+        labels.paletteLabel.textContent = 'Ocean Sunset';
+        [controls.c1,controls.c2,controls.c3,controls.c4,controls.c5,controls.c6].forEach((input, i) => input.value = defaults.colors[i]);
+
+        root.style.setProperty('--motion-state', defaults.motionPaused ? 'paused' : 'running');
+        buttons.pauseBtn.setAttribute('aria-pressed', 'false');
+        buttons.pauseBtn.textContent = '⏯️ Pausar';
+
+        sweep.style.display = defaults.sweepOn ? '' : 'none';
+        buttons.sweepBtn.setAttribute('aria-pressed', String(defaults.sweepOn));
+        buttons.sweepBtn.textContent = defaults.sweepOn ? '✨ Sweep ON' : '✨ Sweep OFF';
+
+        updateAll();
+      }
+
+      // Listeners
+      Object.values(controls).forEach(control => {
+        control.addEventListener('input', () => {
+          if (control === controls.palette) {
+            labels.paletteLabel.textContent = controls.palette.options[controls.palette.selectedIndex].text;
+            if (controls.palette.value !== 'custom') applyPalette(controls.palette.value);
+          }
+          if ([controls.c1,controls.c2,controls.c3,controls.c4,controls.c5,controls.c6].includes(control)) {
+            controls.palette.value = 'custom';
+            labels.paletteLabel.textContent = 'Custom';
+          }
+          updateAll();
+        }, { passive: true });
+
+        control.addEventListener('change', () => {
+          if (control === controls.palette && controls.palette.value !== 'custom') {
+            applyPalette(controls.palette.value);
+            updateAll();
+          }
+        });
+      });
+
+      buttons.randomPalette.addEventListener('click', randomPalette);
+      buttons.applyManual.addEventListener('click', () => {
+        controls.palette.value = 'custom';
+        labels.paletteLabel.textContent = 'Custom';
+        applyManualColors();
+        updateAll();
+      });
+
+      buttons.pauseBtn.addEventListener('click', () => {
+        const paused = root.style.getPropertyValue('--motion-state') === 'paused';
+        const nextPaused = !paused;
+        root.style.setProperty('--motion-state', nextPaused ? 'paused' : 'running');
+        buttons.pauseBtn.setAttribute('aria-pressed', String(nextPaused));
+        buttons.pauseBtn.textContent = nextPaused ? '▶️ Retomar' : '⏯️ Pausar';
+        updateDerived();
+      });
+
+      buttons.sweepBtn.addEventListener('click', () => {
+        const isOn = sweep.style.display !== 'none';
+        const next = !isOn;
+        sweep.style.display = next ? '' : 'none';
+        buttons.sweepBtn.setAttribute('aria-pressed', String(next));
+        buttons.sweepBtn.textContent = next ? '✨ Sweep ON' : '✨ Sweep OFF';
+        updateDerived();
+      });
+
+      buttons.resetBtn.addEventListener('click', resetAll);
+
+      buttons.copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(configOut.value);
+          const old = buttons.copyBtn.textContent;
+          buttons.copyBtn.textContent = '✅ Copiado';
+          setTimeout(() => buttons.copyBtn.textContent = old, 1000);
+        } catch {
+          configOut.select();
+          document.execCommand('copy');
+          const old = buttons.copyBtn.textContent;
+          buttons.copyBtn.textContent = '✅ Copiado';
+          setTimeout(() => buttons.copyBtn.textContent = old, 1000);
+        }
+      });
+
+      // init
+      applyPalette('ocean-sunset');
+      resetAll();
+    })();
+  </script>
+</body>
+</html>
